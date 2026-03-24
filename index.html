@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>勤怠集計システム - 手書きノート対応</title>
+  <meta name="description" content="手書き勤怠ノートをAI解析・集計するWebアプリケーション">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=M+PLUS+Rounded+1c:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Sidebar -->
+    <nav class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="logo">
+          <span class="logo-icon">📋</span>
+          <h1>勤怠集計</h1>
+        </div>
+        <button class="menu-toggle" id="menuToggle" aria-label="メニュー切替">☰</button>
+      </div>
+      <ul class="nav-list">
+        <li><a href="#" class="nav-item active" data-tab="ai-analysis"><span class="nav-icon">🤖</span><span class="nav-label">AI画像解析</span></a></li>
+        <li><a href="#" class="nav-item" data-tab="daily-entry"><span class="nav-icon">✏️</span><span class="nav-label">日次入力</span></a></li>
+        <li><a href="#" class="nav-item" data-tab="monthly-view"><span class="nav-icon">📅</span><span class="nav-label">月次一覧</span></a></li>
+        <li><a href="#" class="nav-item" data-tab="report"><span class="nav-icon">📊</span><span class="nav-label">集計レポート</span></a></li>
+        <li><a href="#" class="nav-item" data-tab="settings"><span class="nav-icon">⚙️</span><span class="nav-label">設定</span></a></li>
+      </ul>
+      <div class="sidebar-footer">
+        <div class="data-actions">
+          <button class="btn btn-sm btn-outline" id="exportJsonBtn">📤 バックアップ</button>
+          <button class="btn btn-sm btn-outline" id="importJsonBtn">📥 復元</button>
+          <input type="file" id="importJsonInput" accept=".json" hidden>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+      <!-- AI Analysis Tab -->
+      <section class="tab-content active" id="tab-ai-analysis">
+        <div class="page-header">
+          <h2>🤖 AI画像解析（Gemini）</h2>
+          <p class="page-desc">手書きノートの写真をアップロードすると、Gemini AIが勤怠データを自動抽出します</p>
+        </div>
+        <div class="card ai-upload-card">
+          <div class="upload-zone" id="uploadZone">
+            <div class="upload-icon">📷</div>
+            <p>手書きノートの画像をドラッグ＆ドロップ<br>またはクリックして選択</p>
+            <input type="file" id="imageInput" accept="image/*" multiple hidden>
+          </div>
+          <div class="upload-preview" id="uploadPreview" hidden>
+            <div class="preview-images" id="previewImages"></div>
+            <button class="btn btn-primary btn-lg" id="analyzeBtn">🔍 Gemini で解析する</button>
+            <button class="btn btn-outline" id="clearImagesBtn">クリア</button>
+          </div>
+        </div>
+        <div class="card ai-result-card" id="aiResultCard" hidden>
+          <h3>📋 解析結果</h3>
+          <div class="ai-status" id="aiStatus"></div>
+          <div class="ai-results" id="aiResults"></div>
+          <div class="ai-actions" id="aiActions" hidden>
+            <button class="btn btn-primary" id="saveAiResultsBtn">💾 すべて保存</button>
+            <button class="btn btn-outline" id="discardAiResultsBtn">破棄</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Daily Entry Tab -->
+      <section class="tab-content" id="tab-daily-entry">
+        <div class="page-header">
+          <h2>✏️ 日次入力</h2>
+          <p class="page-desc">勤怠データを手動で入力・編集します</p>
+        </div>
+        <div class="card">
+          <form id="entryForm" class="entry-form">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="entryYear">年（令和）</label>
+                <input type="number" id="entryYear" min="1" max="99" value="8" class="form-control">
+              </div>
+              <div class="form-group">
+                <label for="entryMonth">月</label>
+                <select id="entryMonth" class="form-control"></select>
+              </div>
+              <div class="form-group">
+                <label for="entryDay">日</label>
+                <select id="entryDay" class="form-control"></select>
+              </div>
+              <div class="form-group">
+                <label>曜日</label>
+                <input type="text" id="entryDow" class="form-control" readonly>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="checkbox-label">
+                <input type="checkbox" id="entryIsHoliday"> <span class="holiday-badge">休日</span>
+              </label>
+            </div>
+            <div id="workFields">
+              <div class="form-group">
+                <label for="entryTasks">作業内容（1行に1つ）</label>
+                <textarea id="entryTasks" class="form-control" rows="4" placeholder="例：&#10;マルチはり&#10;パイプとかし&#10;レタス植え"></textarea>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="entryStartTime">開始時間</label>
+                  <input type="time" id="entryStartTime" class="form-control" value="08:00">
+                </div>
+                <div class="form-group">
+                  <label for="entryEndTime">終了時間</label>
+                  <input type="time" id="entryEndTime" class="form-control" value="17:00">
+                </div>
+                <div class="form-group">
+                  <label for="entryBreak">休憩（時間）</label>
+                  <input type="number" id="entryBreak" class="form-control" step="0.25" min="0" value="1.5">
+                </div>
+                <div class="form-group">
+                  <label>実働時間</label>
+                  <input type="text" id="entryWorkHours" class="form-control computed-value" readonly>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>出勤者（社員）</label>
+                <div class="worker-checkboxes" id="workerCheckboxes"></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="entryPartTimers">バイト人数</label>
+                  <input type="number" id="entryPartTimers" class="form-control" min="0" value="0">
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="entryNotes">備考</label>
+                <input type="text" id="entryNotes" class="form-control" placeholder="メモ">
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="saveEntryBtn">💾 保存</button>
+              <button type="button" class="btn btn-outline" id="clearEntryBtn">クリア</button>
+              <button type="button" class="btn btn-danger" id="deleteEntryBtn" hidden>🗑 削除</button>
+            </div>
+          </form>
+        </div>
+        <div class="card mt-4">
+          <h3>📆 当月の入力済みデータ</h3>
+          <div class="entries-list" id="entriesList"></div>
+        </div>
+      </section>
+
+      <!-- Monthly View Tab -->
+      <section class="tab-content" id="tab-monthly-view">
+        <div class="page-header">
+          <h2>📅 月次一覧</h2>
+          <div class="month-selector">
+            <button class="btn btn-icon" id="prevMonth">◀</button>
+            <span id="currentMonthLabel" class="month-label"></span>
+            <button class="btn btn-icon" id="nextMonth">▶</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="monthly-table-wrap">
+            <table class="monthly-table" id="monthlyTable">
+              <thead>
+                <tr>
+                  <th class="col-date">日付</th>
+                  <th class="col-dow">曜日</th>
+                  <th class="col-tasks">作業内容</th>
+                  <th class="col-time">時間</th>
+                  <th class="col-hours">実働</th>
+                  <th class="col-workers">社員</th>
+                  <th class="col-pt">バイト</th>
+                  <th class="col-actions">操作</th>
+                </tr>
+              </thead>
+              <tbody id="monthlyTableBody"></tbody>
+              <tfoot id="monthlyTableFoot"></tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Report Tab -->
+      <section class="tab-content" id="tab-report">
+        <div class="page-header">
+          <h2>📊 集計レポート</h2>
+          <div class="month-selector">
+            <button class="btn btn-icon" id="reportPrevMonth">◀</button>
+            <span id="reportMonthLabel" class="month-label"></span>
+            <button class="btn btn-icon" id="reportNextMonth">▶</button>
+            <button class="btn btn-sm btn-outline ml-2" id="csvExportBtn">📄 CSV出力</button>
+          </div>
+        </div>
+        <div class="report-grid">
+          <div class="card stat-card">
+            <div class="stat-icon">📆</div>
+            <div class="stat-info">
+              <span class="stat-label">出勤日数</span>
+              <span class="stat-value" id="statWorkDays">0</span>
+            </div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-icon">⏱️</div>
+            <div class="stat-info">
+              <span class="stat-label">総労働時間</span>
+              <span class="stat-value" id="statTotalHours">0</span>
+            </div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-icon">👤</div>
+            <div class="stat-info">
+              <span class="stat-label">社員出勤延べ</span>
+              <span class="stat-value" id="statWorkerDays">0</span>
+            </div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-icon">👥</div>
+            <div class="stat-info">
+              <span class="stat-label">バイト延べ人数</span>
+              <span class="stat-value" id="statPartTimers">0</span>
+            </div>
+          </div>
+        </div>
+        <div class="report-details-grid">
+          <div class="card">
+            <h3>👤 社員別集計</h3>
+            <table class="report-table" id="workerReportTable">
+              <thead><tr><th>社員名</th><th>出勤日数</th><th>総労働時間</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="card">
+            <h3>🌾 作業別集計</h3>
+            <table class="report-table" id="taskReportTable">
+              <thead><tr><th>作業内容</th><th>実施日数</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Settings Tab -->
+      <section class="tab-content" id="tab-settings">
+        <div class="page-header">
+          <h2>⚙️ 設定</h2>
+        </div>
+        <div class="card">
+          <h3>🔑 Gemini API キー</h3>
+          <p class="form-help">Google AI Studio で取得した API キーを入力してください。キーはブラウザ内（localStorage）にのみ保存されます。</p>
+          <div class="form-row">
+            <div class="form-group flex-grow">
+              <input type="password" id="apiKeyInput" class="form-control" placeholder="AIzaSy...">
+            </div>
+            <button class="btn btn-primary" id="saveApiKeyBtn">保存</button>
+          </div>
+          <div id="apiKeyStatus" class="form-help"></div>
+        </div>
+        <div class="card mt-4">
+          <h3>👤 社員マスタ</h3>
+          <p class="form-help">社員の名前と略称を登録します。手書きノートの丸囲み文字に対応します。</p>
+          <div id="workerList" class="worker-list"></div>
+          <div class="form-row mt-2">
+            <div class="form-group">
+              <input type="text" id="newWorkerName" class="form-control" placeholder="名前（例：山田）">
+            </div>
+            <div class="form-group">
+              <input type="text" id="newWorkerShort" class="form-control" placeholder="略称（例：マル）">
+            </div>
+            <button class="btn btn-primary" id="addWorkerBtn">追加</button>
+          </div>
+        </div>
+        <div class="card mt-4">
+          <h3>🗑 データ管理</h3>
+          <button class="btn btn-danger" id="clearAllDataBtn">すべてのデータを削除</button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
